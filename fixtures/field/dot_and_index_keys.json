@@ -153,15 +153,60 @@
     ]
   },
   {
-    "description": "nested $exists false requires intermediate parent containers to exist",
+    "description": "nested $exists false matches when leaf or any intermediate parent is missing or non-object",
     "condition": {
       "a.b.c": { "$exists": false }
     },
     "records": [
       { "data": { "a": { "b": {} } }, "expected": true },
       { "data": { "a": { "b": { "c": null } } }, "expected": false },
+      { "data": { "a": { "b": { "c": 1 } } }, "expected": false },
+      { "data": { "a": {} }, "expected": true },
+      { "data": { "a": null }, "expected": true },
+      { "data": { "a": 123 }, "expected": true },
+      { "data": {}, "expected": true },
+      { "data": null, "expected": false }
+    ]
+  },
+  {
+    "description": "nested object $exists false matches when intermediate parent is missing or non-object",
+    "condition": {
+      "a": { "b": { "c": { "$exists": false } } }
+    },
+    "records": [
+      { "data": { "a": { "b": {} } }, "expected": true },
+      { "data": { "a": { "b": { "c": null } } }, "expected": false },
+      { "data": { "a": {} }, "expected": true },
+      { "data": { "a": null }, "expected": true },
+      { "data": {}, "expected": true },
+      { "data": null, "expected": false }
+    ]
+  },
+  {
+    "description": "multiple nested $exists false siblings under missing parent",
+    "condition": {
+      "a.b.c": { "$exists": false },
+      "a.b.d": { "$exists": false }
+    },
+    "records": [
+      { "data": {}, "expected": true },
+      { "data": { "a": {} }, "expected": true },
+      { "data": { "a": { "b": {} } }, "expected": true },
+      { "data": { "a": { "b": { "c": 1 } } }, "expected": false },
+      { "data": { "a": { "b": { "d": null } } }, "expected": false },
+      { "data": null, "expected": false }
+    ]
+  },
+  {
+    "description": "nested $exists false combined with value check under same parent",
+    "condition": {
+      "a.b.c": { "$exists": false },
+      "a.b.d": 1
+    },
+    "records": [
+      { "data": { "a": { "b": { "d": 1 } } }, "expected": true },
+      { "data": { "a": { "b": { "c": 0, "d": 1 } } }, "expected": false },
       { "data": { "a": {} }, "expected": false },
-      { "data": { "a": null }, "expected": false },
       { "data": {}, "expected": false }
     ]
   },

@@ -90,7 +90,7 @@
     ]
   },
   {
-    "description": "deeply nested null condition matches both explicit null and missing leaf key",
+    "description": "deeply nested null condition matches explicit null, missing leaf key, and missing/non-object intermediate parents",
     "condition": {
       "do": { "you": { "want": { "to": { "build": { "a": { "snow": { "man": null } } } } } } }
     },
@@ -114,8 +114,50 @@
         "expected": false
       },
       {
+        "data": { "do": null },
+        "expected": true
+      },
+      {
         "data": {},
+        "expected": true
+      },
+      {
+        "data": null,
         "expected": false
+      }
+    ]
+  },
+  {
+    "description": "deeply nested $exists false matches missing leaf key and missing/non-object intermediate parents",
+    "condition": {
+      "do": { "you": { "want": { "to": { "build": { "a": { "snow": { "man": { "$exists": false } } } } } } } }
+    },
+    "records": [
+      {
+        "data": {
+          "do": { "you": { "want": { "to": { "build": { "a": { "snow": {} } } } } } }
+        },
+        "expected": true
+      },
+      {
+        "data": {
+          "do": { "you": { "want": { "to": { "build": { "a": { "snow": { "man": null } } } } } } }
+        },
+        "expected": false
+      },
+      {
+        "data": {
+          "do": { "you": { "want": { "to": { "build": { "a": { "snow": { "man": "No!" } } } } } } }
+        },
+        "expected": false
+      },
+      {
+        "data": { "do": null },
+        "expected": true
+      },
+      {
+        "data": {},
+        "expected": true
       },
       {
         "data": null,

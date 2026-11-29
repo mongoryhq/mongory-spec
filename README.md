@@ -5,7 +5,7 @@
 
 Cross-language conformance test specifications for **Mongory** implementations (`mongory-rb`, `mongory-core`, `mongory-go`, `mongory-js`, `mongory-py`).
 
-Current Spec Version: **`0.2.2`** (see [`VERSION`](./VERSION))
+Current Spec Version: **`0.4.0`** (see [`VERSION`](./VERSION))
 
 ---
 
@@ -34,7 +34,7 @@ mongory-spec/
     │   ├── not.json                 # $not (negation of subconditions)
     │   └── real_world_rules.json    # Multi-operator end-to-end rules (promotions, webhooks, feature flags)
     ├── array/
-    │   ├── implicit_array.json      # MongoDB-aligned implicit array matching (scalar, range, $eq/$ne, object array)
+    │   ├── implicit_array.json      # Implicit array matching (scalar, range, $eq/$ne, object array)
     │   ├── elem_match.json          # $elemMatch
     │   ├── every.json               # $every
     │   └── size.json                # $size (exact integer & nested range operators)
@@ -100,6 +100,7 @@ Every `.json` file under `fixtures/` is a JSON array of test suites conforming t
    - Leading-zero keys (`"01"`), negative zero (`"-0"`), or non-integer strings are **never** treated as array indices; on an array, they are treated as element sub-field lookups.
 4. **Missing Key vs `null`**:
    - Accessing a missing key yields a distinct `MISSING` (`NOTHING`) sentinel for `$exists`, whereas an explicit `null` value has `$exists: true`.
+   - For nested `$exists: false` and nested literal `null` (e.g., `{ "a.b.c": { "$exists": false } }` or `{ "a.b.c": null }`), if any intermediate parent is missing or a non-object (`{}`, `{ "a": {} }`, `{ "a": null }`, `{ "a": 123 }`), the leaf key does not exist and the condition returns `true`. Non-object root records (e.g., `null`) still return `false`.
    - For literal `null` condition (`{ "a": null }`), both a missing key (`{}`) and an explicit `null` value (`{ "a": null }`) match (emulating MongoDB `{ a: null }` via `$exists: false OR $eq: null`).
    - For explicit `$eq: null` (`{ "a": { "$eq": null } }`), only an explicit `null` value (`{ "a": null }`) matches; a missing key (`{}`) does not match.
 
@@ -110,7 +111,7 @@ Every `.json` file under `fixtures/` is a JSON array of test suites conforming t
 4. **Object Equality**: Two objects (`table` / `map`) are equal iff they have the exact same number of keys and every key's value is recursively equal (key order independent).
 5. **Array Equality**: Two arrays are equal iff they have the exact same length and each element at index `i` is recursively equal (order sensitive).
 
-### 3.3 MongoDB-Aligned Array Field Semantics
+### 3.3 Array Field Semantics
 When a field's value in a record is an **Array**:
 1. **Implicit Scalar Condition** (`{ "tags": "ruby" }`): Matches if `"ruby"` is an element of `tags`.
 2. **Implicit Array Condition** (`{ "tags": ["go", "ruby"] }`): Matches if `tags` equals `["go", "ruby"]` as a whole array **OR** contains `["go", "ruby"]` as a nested array element.
@@ -157,10 +158,15 @@ Mongory is **MongoDB-inspired** for in-memory rule evaluation and differs intent
 
 | Area | Mongory Behavior | MongoDB Server Behavior |
 |------|-----------------|-------------------------|
+| **Nested object matching** | Partial subset matching (`{ "address": { "city": "Taipei" } }` matches `{ "address": { "city": "Taipei", "zip": "100" } }`). | Exact embedded document equality (including field order); partial matching requires dot notation (`"address.city"`). |
+| **Array comparison operators** | Multiple comparison operators on an array field (`{ "scores": { "$gt": 5, "$lt": 8 } }`) are grouped into an implicit `$elemMatch` requiring a single element to satisfy all conditions. | Evaluates each operator independently across array elements unless `$elemMatch` is explicitly used. |
+| **`$eq: null` / `$ne: null`** | Literal `{ "a": null }` matches both explicit `null` and missing keys `{}`; explicit `{ "a": { "$eq": null } }` matches only explicit `null`, and `{ "a": { "$ne": null } }` matches missing keys `{}`. | `{ "a": { "$eq": null } }` matches both explicit `null` and missing keys `{}`; `{ "a": { "$ne": null } }` excludes missing keys. |
+| **Ordering on non-orderable types** | `$gt`/`$gte`/`$lt`/`$lte` compare only orderable types (numbers, strings, and converted native types such as dates) and return `false` for `null`, `boolean`, `array`, and `object`. | Uses BSON type-bracket and document ordering (e.g. `null <= null`, `false <= true`, object/array comparison). |
+| **`$and` / `$or` / `$nor`** | Supported at both top-level and field-level; empty arrays are valid (`$and: []` / `$nor: []` → `true`, `$or: []` → `false`). | Restricted to top-level / logical clauses; empty arrays are rejected. |
+| **`$size`, `\.`, negative indices** | `$size` accepts nested operator conditions (`{ "$size": { "$gte": 1 } }`); `\.` escapes literal dots; negative indices (`-1`) index from the end of arrays. | `$size` accepts only an exact integer; no `\.` dot escaping or negative array indices. |
 | **`$every`** | Built-in array quantifier; requires **all** elements to match and returns `false` on empty arrays `[]` (no vacuous truth). | Not a native query operator (requires `$not` + `$elemMatch` or `$expr`/`$allElementsTrue`). |
 | **`$present`** | Built-in presence check (ActiveSupport-style): `false` for missing key, `null`, `false`, `""`, `[]`, and `{}`; `true` for numbers (including `0`) and non-empty strings/arrays/objects. | Not a native operator. |
 | **`$regex` / `$options`** | Restricted to the cross-engine regex subset (`^`, `$`, character classes, quantifiers, alternation/groups) and flags `i`, `m`, `s`. | Supports full PCRE2 extensions and additional flags such as `x` and `u`. |
-| **`$nor`** | Supported at both top-level and field-level; empty `$nor: []` returns `true` (matching `$and: []`). | Restricted to top-level / logical clauses; empty `$nor: []` is rejected. |
 | **Operators outside the 18** | Unknown `$`-prefixed keys fail compilation. Aggregation (`$expr`), bitwise, geospatial, `$type`, `$mod`, `$text`, and update operators are excluded. | Supported in MongoDB query/aggregation pipelines. |
 | **In-memory evaluation extensions** | Supports priority-sorted sibling short-circuiting with dynamic re-sorting on lazy array matching, plus `explain` / `trace` debugging. | Query planner uses B-tree indexes / collection scans on persisted documents. |
 
