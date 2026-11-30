@@ -230,6 +230,32 @@
     ]
   },
   {
+    "description": "field-level $elemMatch with empty condition matches non-empty arrays only",
+    "condition": {
+      "tags": { "$elemMatch": {} }
+    },
+    "records": [
+      { "data": { "tags": [{ "name": "John" }] }, "expected": true },
+      { "data": { "tags": [{}] }, "expected": true },
+      { "data": { "tags": [1, 2] }, "expected": true },
+      { "data": { "tags": [] }, "expected": false },
+      { "data": { "tags": { "name": "John" } }, "expected": false },
+      { "data": { "tags": "not an array" }, "expected": false },
+      { "data": {}, "expected": false }
+    ]
+  },
+  {
+    "description": "nested-path $elemMatch with empty condition matches non-empty arrays only",
+    "condition": {
+      "a.b": { "$elemMatch": {} }
+    },
+    "records": [
+      { "data": { "a": { "b": [1] } }, "expected": true },
+      { "data": { "a": { "b": [] } }, "expected": false },
+      { "data": { "a": {} }, "expected": false }
+    ]
+  },
+  {
     "description": "top-level $elemMatch with numeric key does not match non-array object",
     "condition": {
       "$elemMatch": {
