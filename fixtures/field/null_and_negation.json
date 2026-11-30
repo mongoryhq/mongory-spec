@@ -1,0 +1,276 @@
+[
+  {
+    "description": "literal null matches explicit null and missing key",
+    "condition": { "a": null },
+    "records": [
+      { "data": {}, "expected": true },
+      { "data": { "a": null }, "expected": true },
+      { "data": { "a": 1 }, "expected": false }
+    ]
+  },
+  {
+    "description": "$eq null matches explicit null and missing key (same as literal null)",
+    "condition": { "a": { "$eq": null } },
+    "records": [
+      { "data": {}, "expected": true },
+      { "data": { "a": null }, "expected": true },
+      { "data": { "a": 1 }, "expected": false }
+    ]
+  },
+  {
+    "description": "$ne null excludes explicit null and missing key",
+    "condition": { "a": { "$ne": null } },
+    "records": [
+      { "data": {}, "expected": false },
+      { "data": { "a": null }, "expected": false },
+      { "data": { "a": 1 }, "expected": true }
+    ]
+  },
+  {
+    "description": "$in with null matches explicit null and missing key",
+    "condition": { "a": { "$in": [null] } },
+    "records": [
+      { "data": {}, "expected": true },
+      { "data": { "a": null }, "expected": true },
+      { "data": { "a": 1 }, "expected": false }
+    ]
+  },
+  {
+    "description": "$nin with null excludes explicit null and missing key",
+    "condition": { "a": { "$nin": [null] } },
+    "records": [
+      { "data": {}, "expected": false },
+      { "data": { "a": null }, "expected": false },
+      { "data": { "a": 1 }, "expected": true }
+    ]
+  },
+  {
+    "description": "$nin with null and other values",
+    "condition": { "a": { "$nin": [1, null] } },
+    "records": [
+      { "data": {}, "expected": false },
+      { "data": { "a": null }, "expected": false },
+      { "data": { "a": 1 }, "expected": false },
+      { "data": { "a": 2 }, "expected": true },
+      { "data": { "a": [2, null] }, "expected": false },
+      { "data": { "a": [2, 3] }, "expected": true }
+    ]
+  },
+  {
+    "description": "$exists true on explicit null",
+    "condition": { "a": { "$exists": true } },
+    "records": [
+      { "data": {}, "expected": false },
+      { "data": { "a": null }, "expected": true }
+    ]
+  },
+  {
+    "description": "literal null matches an array containing null",
+    "condition": { "a": null },
+    "records": [
+      { "data": { "a": [1, null] }, "expected": true },
+      { "data": { "a": [1, 2] }, "expected": false },
+      { "data": { "a": [] }, "expected": false }
+    ]
+  },
+  {
+    "description": "$ne null excludes an array containing null",
+    "condition": { "a": { "$ne": null } },
+    "records": [
+      { "data": { "a": [1, null] }, "expected": false },
+      { "data": { "a": [1] }, "expected": true },
+      { "data": { "a": [] }, "expected": true }
+    ]
+  },
+  {
+    "description": "nested literal null matches missing or non-object parents and array elements missing the key",
+    "condition": { "a.b": null },
+    "records": [
+      { "data": { "a": 1 }, "expected": true },
+      { "data": { "a": {} }, "expected": true },
+      { "data": { "a": { "b": 1 } }, "expected": false },
+      { "data": { "a": [{ "b": 1 }, {}] }, "expected": true },
+      { "data": { "a": [{ "b": 1 }] }, "expected": false }
+    ]
+  },
+  {
+    "description": "nested $eq null through an array matches when any element lacks the key",
+    "condition": { "a.b": { "$eq": null } },
+    "records": [
+      { "data": { "a": [{ "b": 1 }, {}] }, "expected": true },
+      { "data": { "a": [{ "b": 1 }] }, "expected": false },
+      { "data": { "a": { "b": [1, null] } }, "expected": true }
+    ]
+  },
+  {
+    "description": "nested $eq null with arrays at the middle and the end of the path",
+    "condition": { "a.b": { "$eq": null } },
+    "records": [
+      { "data": { "a": 1 }, "expected": true },
+      { "data": { "a": { "b": 2 } }, "expected": false },
+      { "data": { "a": [{ "b": 1 }, {}] }, "expected": true },
+      { "data": { "a": { "b": [1, null] } }, "expected": true }
+    ]
+  },
+  {
+    "description": "nested $in with null through an array or non-object parent",
+    "condition": { "a.b": { "$in": [null, 7] } },
+    "records": [
+      { "data": { "a": [{ "b": 1 }, {}] }, "expected": true },
+      { "data": { "a": [{ "b": 1 }] }, "expected": false },
+      { "data": { "a": 1 }, "expected": true }
+    ]
+  },
+  {
+    "description": "nested $ne null fails when any array element along the path lacks the key",
+    "condition": { "a.b": { "$ne": null } },
+    "records": [
+      { "data": { "a": 1 }, "expected": false },
+      { "data": { "a": { "b": 2 } }, "expected": true },
+      { "data": { "a": [{ "b": 1 }, {}] }, "expected": false }
+    ]
+  },
+  {
+    "description": "nested $ne null with arrays at the middle and the end of the path",
+    "condition": { "a.b": { "$ne": null } },
+    "records": [
+      { "data": { "a": 1 }, "expected": false },
+      { "data": { "a": { "b": 2 } }, "expected": true },
+      { "data": { "a": [{ "b": 1 }, {}] }, "expected": false },
+      { "data": { "a": { "b": [1, null] } }, "expected": false }
+    ]
+  },
+  {
+    "description": "nested $nin with null fails when any array element along the path lacks the key",
+    "condition": { "a.b": { "$nin": [1, null] } },
+    "records": [
+      { "data": { "a": 1 }, "expected": false },
+      { "data": { "a": { "b": 2 } }, "expected": true },
+      { "data": { "a": [{ "b": 2 }, {}] }, "expected": false },
+      { "data": { "a": [{ "b": 2 }, { "b": 3 }] }, "expected": true },
+      { "data": { "a": { "b": [2, null] } }, "expected": false }
+    ]
+  },
+  {
+    "description": "nested $ne null and $gt on the same path",
+    "condition": { "a.b": { "$ne": null, "$gt": 1 } },
+    "records": [
+      { "data": { "a": [{ "b": 2 }, {}] }, "expected": false },
+      { "data": { "a": [{ "b": 2 }, { "b": 3 }] }, "expected": true },
+      { "data": { "a": { "b": 0 } }, "expected": false }
+    ]
+  },
+  {
+    "description": "nested $ne matches when a parent is missing or not an object",
+    "condition": { "a.b": { "$ne": 5 } },
+    "records": [
+      { "data": { "a": 1 }, "expected": true },
+      { "data": {}, "expected": true },
+      { "data": { "a": {} }, "expected": true },
+      { "data": { "a": { "b": 5 } }, "expected": false }
+    ]
+  },
+  {
+    "description": "nested $nin matches when a parent is missing or not an object",
+    "condition": { "a.b": { "$nin": [5] } },
+    "records": [
+      { "data": { "a": 1 }, "expected": true },
+      { "data": {}, "expected": true },
+      { "data": { "a": {} }, "expected": true },
+      { "data": { "a": { "b": 5 } }, "expected": false }
+    ]
+  },
+  {
+    "description": "nested $not matches when a parent is missing or not an object",
+    "condition": { "a.b": { "$not": { "$gt": 3 } } },
+    "records": [
+      { "data": { "a": 1 }, "expected": true },
+      { "data": {}, "expected": true },
+      { "data": { "a": {} }, "expected": true },
+      { "data": { "a": { "b": 5 } }, "expected": false }
+    ]
+  },
+  {
+    "description": "$not matches a missing key and values that fail the inner condition",
+    "condition": { "a": { "$not": { "$gt": 5 } } },
+    "records": [
+      { "data": {}, "expected": true },
+      { "data": { "a": 3 }, "expected": true },
+      { "data": { "a": 9 }, "expected": false },
+      { "data": { "a": "x" }, "expected": true }
+    ]
+  },
+  {
+    "description": "field negation inside $elemMatch never matches scalar elements",
+    "condition": { "arr": { "$elemMatch": { "b": { "$ne": 5 } } } },
+    "records": [
+      { "data": { "arr": [1] }, "expected": false },
+      { "data": { "arr": [{}] }, "expected": true },
+      { "data": { "arr": [{ "b": 5 }] }, "expected": false },
+      { "data": { "arr": [{ "b": 5 }, { "b": 6 }] }, "expected": true }
+    ]
+  },
+  {
+    "description": "$ne inside $elemMatch applies to each element",
+    "condition": { "arr": { "$elemMatch": { "$ne": 5 } } },
+    "records": [
+      { "data": { "arr": [5] }, "expected": false },
+      { "data": { "arr": [5, 6] }, "expected": true },
+      { "data": { "arr": [] }, "expected": false }
+    ]
+  },
+  {
+    "description": "$ne null on a non-object root record never matches",
+    "condition": { "a": { "$ne": null } },
+    "records": [
+      { "data": null, "expected": false },
+      { "data": 5, "expected": false },
+      { "data": {}, "expected": false },
+      { "data": { "a": 1 }, "expected": true }
+    ]
+  },
+  {
+    "description": "$exists false under an out-of-bounds array index",
+    "condition": { "a.0.b": { "$exists": false } },
+    "records": [
+      { "data": { "a": [] }, "expected": true },
+      { "data": { "a": [{ "b": 1 }] }, "expected": false },
+      { "data": { "a": [{}] }, "expected": true }
+    ]
+  },
+  {
+    "description": "$ne under an out-of-bounds array index",
+    "condition": { "a.0.b": { "$ne": 5 } },
+    "records": [
+      { "data": { "a": [] }, "expected": true },
+      { "data": { "a": [{ "b": 5 }] }, "expected": false },
+      { "data": { "a": [{ "b": 6 }] }, "expected": true }
+    ]
+  },
+  {
+    "description": "$ne null through an array of scalars (scalar elements do not count as a missing key)",
+    "condition": { "a.b": { "$ne": null } },
+    "records": [
+      { "data": { "a": [1, 2] }, "expected": true },
+      { "data": { "a": [1, { "b": 2 }] }, "expected": true },
+      { "data": { "a": [{ "b": 2 }] }, "expected": true }
+    ]
+  },
+  {
+    "description": "literal null through an array of scalars does not match",
+    "condition": { "a.b": null },
+    "records": [
+      { "data": { "a": [1, 2] }, "expected": false },
+      { "data": { "a": [{ "b": 2 }] }, "expected": false },
+      { "data": { "a": [] }, "expected": false }
+    ]
+  },
+  {
+    "description": "$nin with null through an array of scalars",
+    "condition": { "a.b": { "$nin": [null] } },
+    "records": [
+      { "data": { "a": [1, 2] }, "expected": true },
+      { "data": { "a": [{ "b": 2 }] }, "expected": true }
+    ]
+  }
+]

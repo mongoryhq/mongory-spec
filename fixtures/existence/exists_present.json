@@ -65,7 +65,7 @@
     ]
   },
   {
-    "description": "nested $present false requires parent object to exist",
+    "description": "nested $present false matches when any parent is missing, but not on a non-object root",
     "condition": {
       "profile": {
         "address": {
@@ -77,7 +77,7 @@
       { "data": { "profile": { "address": {} } }, "expected": true },
       { "data": { "profile": {} }, "expected": true },
       { "data": { "profile": { "address": { "key": "val" } } }, "expected": false },
-      { "data": {}, "expected": false },
+      { "data": {}, "expected": true },
       { "data": null, "expected": false }
     ]
   }

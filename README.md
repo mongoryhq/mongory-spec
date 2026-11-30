@@ -5,7 +5,7 @@
 
 Cross-language conformance test specifications for **Mongory** implementations (`mongory-rb`, `mongory-core`, `mongory-go`, `mongory-js`, `mongory-py`).
 
-Current Spec Version: **`0.4.0`** (see [`VERSION`](./VERSION))
+Current Spec Version: **`0.5.0`** (see [`VERSION`](./VERSION))
 
 ---
 
@@ -22,7 +22,8 @@ mongory-spec/
 └── fixtures/
     ├── field/
     │   ├── basic_and_nested.json    # Empty condition, 1-layer & deep nested field matching
-    │   └── dot_and_index_keys.json  # Dot notation, escaped dot (\.), array index keys (0, -1, 01, -0)
+    │   ├── dot_and_index_keys.json  # Dot notation, escaped dot (\.), array index keys (0, -1, 01, -0)
+    │   └── null_and_negation.json   # null / MISSING, null negations, missing-parent propagation (verified against MongoDB 8.0)
     ├── compare/
     │   ├── eq_ne.json               # $eq, $ne (scalars, int/float cross-type, null, objects, arrays)
     │   └── gt_gte_lt_lte.json       # $gt, $gte, $lt, $lte (numeric, string, incomparable types)
@@ -103,9 +104,12 @@ Every `.json` file under `fixtures/` is a JSON array of test suites conforming t
    - Leading-zero keys (`"01"`), negative zero (`"-0"`), or non-integer strings are **never** treated as array indices; on an array, they are treated as element sub-field lookups.
 4. **Missing Key vs `null`**:
    - Accessing a missing key yields a distinct `MISSING` (`NOTHING`) sentinel for `$exists`, whereas an explicit `null` value has `$exists: true`.
-   - For nested `$exists: false` and nested literal `null` (e.g., `{ "a.b.c": { "$exists": false } }` or `{ "a.b.c": null }`), if any intermediate parent is missing or a non-object (`{}`, `{ "a": {} }`, `{ "a": null }`, `{ "a": 123 }`), the leaf key does not exist and the condition returns `true`. Non-object root records (e.g., `null`) still return `false`.
-   - For literal `null` condition (`{ "a": null }`), both a missing key (`{}`) and an explicit `null` value (`{ "a": null }`) match (emulating MongoDB `{ a: null }` via `$exists: false OR $eq: null`).
-   - For explicit `$eq: null` (`{ "a": { "$eq": null } }`), only an explicit `null` value (`{ "a": null }`) matches; a missing key (`{}`) does not match.
+   - When an intermediate parent of a nested field is missing or not an object (`{}`, `{ "a": null }`, `{ "a": 123 }` for `"a.b.c"`), the leaf evaluates as `MISSING` for every operator. Non-object root records (e.g., `null`) never match a field condition.
+   - A `null` condition means "explicit `null` or `MISSING`": literal `{ "a": null }`, `{ "a": { "$eq": null } }`, and a `null` item in `$in` all match both `{ "a": null }` and `{}`, and an array containing `null`.
+5. **Null Negations on Field Paths**:
+   - `$ne: null` and a `$nin` list containing `null` are evaluated as the negation of `$eq: null` / `$in` over the **whole** path, including any arrays along it. `{ "a.b": { "$ne": null } }` is `NOT { "a.b": null }`: it fails on `{}`, `{ "a": 1 }`, and `{ "a": [{ "b": 1 }, {}] }` (one element lacks `b`), and matches `{ "a": { "b": 2 } }`.
+   - The negation never matches a record that cannot hold fields (a non-object root, or a scalar element inside `$elemMatch`).
+   - Other negative operators (`$ne` / `$nin` without `null`, `$not`, `$exists: false`) are evaluated where they are written; on a path through an array they apply per element (see [`docs/mongodb-differences.md`](./docs/mongodb-differences.md)).
 
 ### 3.2 Value Comparison (`$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`)
 1. **Numeric Widening**: Integers (`int64`) and floating-point numbers (`float64`) are mutually comparable (`30 == 30.0`, `30 < 30.5`).
@@ -157,21 +161,7 @@ Anchor behavior on strings containing newlines **without** `m` is engine-depende
 A condition key that starts with `$` and is not a supported operator MUST fail compilation, as MongoDB rejects unknown operators. This applies at any depth, including keys produced by dot-notation expansion (`"age.$foo"` expands to `{ "age": { "$foo": ... } }`). A key with `$` anywhere else (`"price$"`) is a regular field name.
 
 ### 3.7 Differences from MongoDB Query Syntax
-Mongory is **MongoDB-inspired** for in-memory rule evaluation and differs intentionally from MongoDB Server in the following areas:
-
-| Area | Mongory Behavior | MongoDB Server Behavior |
-|------|-----------------|-------------------------|
-| **Nested object matching** | Partial subset matching (`{ "address": { "city": "Taipei" } }` matches `{ "address": { "city": "Taipei", "zip": "100" } }`). | Exact embedded document equality (including field order); partial matching requires dot notation (`"address.city"`). |
-| **Array comparison operators** | Multiple comparison operators on an array field (`{ "scores": { "$gt": 5, "$lt": 8 } }`) are grouped into an implicit `$elemMatch` requiring a single element to satisfy all conditions. | Evaluates each operator independently across array elements unless `$elemMatch` is explicitly used. |
-| **`$eq: null` / `$ne: null`** | Literal `{ "a": null }` matches both explicit `null` and missing keys `{}`; explicit `{ "a": { "$eq": null } }` matches only explicit `null`, and `{ "a": { "$ne": null } }` matches missing keys `{}`. | `{ "a": { "$eq": null } }` matches both explicit `null` and missing keys `{}`; `{ "a": { "$ne": null } }` excludes missing keys. |
-| **Ordering on non-orderable types** | `$gt`/`$gte`/`$lt`/`$lte` compare only orderable types (numbers, strings, and converted native types such as dates) and return `false` for `null`, `boolean`, `array`, and `object`. | Uses BSON type-bracket and document ordering (e.g. `null <= null`, `false <= true`, object/array comparison). |
-| **`$and` / `$or` / `$nor`** | Supported at both top-level and field-level; empty arrays are valid (`$and: []` / `$nor: []` → `true`, `$or: []` → `false`). | Restricted to top-level / logical clauses; empty arrays are rejected. |
-| **`$size`, `\.`, negative indices** | `$size` accepts nested operator conditions (`{ "$size": { "$gte": 1 } }`); `\.` escapes literal dots; negative indices (`-1`) index from the end of arrays. | `$size` accepts only an exact integer; no `\.` dot escaping or negative array indices. |
-| **`$every`** | Built-in array quantifier; requires **all** elements to match and returns `false` on empty arrays `[]` (no vacuous truth). | Not a native query operator (requires `$not` + `$elemMatch` or `$expr`/`$allElementsTrue`). |
-| **`$present`** | Built-in presence check (ActiveSupport-style): `false` for missing key, `null`, `false`, `""`, `[]`, and `{}`; `true` for numbers (including `0`) and non-empty strings/arrays/objects. | Not a native operator. |
-| **`$regex` / `$options`** | Restricted to the cross-engine regex subset (`^`, `$`, character classes, quantifiers, alternation/groups) and flags `i`, `m`, `s`. | Supports full PCRE2 extensions and additional flags such as `x` and `u`. |
-| **Operators outside the 18** | Unknown `$`-prefixed keys fail compilation. Aggregation (`$expr`), bitwise, geospatial, `$type`, `$mod`, `$text`, and update operators are excluded. | Supported in MongoDB query/aggregation pipelines. |
-| **In-memory evaluation extensions** | Supports priority-sorted sibling short-circuiting with dynamic re-sorting on lazy array matching, plus `explain` / `trace` debugging. | Query planner uses B-tree indexes / collection scans on persisted documents. |
+Mongory is **MongoDB-style, not MongoDB-compatible**. Several behaviors differ on purpose because they are more convenient for in-memory rules. The full list, with examples verified against MongoDB 7.0 and 8.0, is in [`docs/mongodb-differences.md`](./docs/mongodb-differences.md).
 
 ### 3.8 Cross-Language Portable Subset
 Rules written within the portable subset produce identical match results across all five implementations (`mongory-core`, `mongory-rb`, `mongory-py`, `mongory-go`, and `mongory-js`). Features outside this subset are either language-specific extensions or depend on the host engine.

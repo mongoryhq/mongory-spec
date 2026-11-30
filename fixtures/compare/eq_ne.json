@@ -53,13 +53,13 @@
     ]
   },
   {
-    "description": "operator $eq with null matches explicit null but not missing key",
+    "description": "operator $eq with null matches explicit null and missing key (same as literal null)",
     "condition": {
       "name": { "$eq": null }
     },
     "records": [
       { "data": { "name": null }, "expected": true },
-      { "data": {}, "expected": false },
+      { "data": {}, "expected": true },
       { "data": { "name": "Oreo" }, "expected": false },
       { "data": { "name": false }, "expected": false },
       { "data": null, "expected": false }
@@ -81,14 +81,14 @@
     ]
   },
   {
-    "description": "operator $ne with null",
+    "description": "operator $ne with null excludes explicit null and missing key",
     "condition": {
       "name": { "$ne": null }
     },
     "records": [
       { "data": { "name": "Oreo" }, "expected": true },
       { "data": { "name": false }, "expected": true },
-      { "data": {}, "expected": true },
+      { "data": {}, "expected": false },
       { "data": { "name": null }, "expected": false },
       { "data": null, "expected": false }
     ]

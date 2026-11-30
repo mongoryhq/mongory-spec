@@ -233,5 +233,15 @@
       { "data": { "": 2 }, "expected": false },
       { "data": { "a": 1 }, "expected": false }
     ]
+  },
+  {
+    "description": "null under an array index counts the missing element or key as null (index keys only index arrays)",
+    "condition": { "a.0.b": null },
+    "records": [
+      { "data": { "a": [] }, "expected": true },
+      { "data": { "a": [{ "b": 1 }] }, "expected": false },
+      { "data": { "a": [{}] }, "expected": true },
+      { "data": { "a": [1] }, "expected": true }
+    ]
   }
 ]
