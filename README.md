@@ -16,6 +16,9 @@ mongory-spec/
 ├── README.md                        # Specification & integration guide
 ├── VERSION                          # Semantic version of the specification
 ├── schema.json                      # JSON Schema (Draft 2020-12) for fixture files
+├── scripts/
+│   ├── validate.py                  # Validate fixtures against schema.json
+│   └── diff-fuzz/                   # Differential fuzz: one random corpus, every engine, compare results
 └── fixtures/
     ├── field/
     │   ├── basic_and_nested.json    # Empty condition, 1-layer & deep nested field matching
