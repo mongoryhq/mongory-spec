@@ -31,7 +31,7 @@ SEED=42 ADV_SEED=7 COUNT=20000 scripts/diff-fuzz/run.sh
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ENGINES` | `go js py` | Space-separated subset of `go js py rb mongo`. `mongo` runs only on the `compat` corpus |
+| `ENGINES` | `go js py` | Space-separated subset of `go js py rb mongo`. On `compat`, MongoDB must agree exactly; on the other corpora its disagreements are classified (see below) |
 | `CORPORA` | `cases adv_cases` | Space-separated subset of `cases adv_cases compat` |
 | `MONGO_IMAGE` | `mongo:8.0` | Docker image for the `mongo` engine |
 | `WORKSPACE` | parent directory of this repository | Where the `mongory-*` checkouts live |
@@ -49,6 +49,27 @@ out/cases.ndjson: total=5000 agree=5000 (F=3192 T=1808) diff=0
 out/adv_cases.ndjson: total=10000 agree=10000 (E=1382 F=5742 T=2876) diff=0
 ```
 
-A disagreement on the `compat` corpus is either a bug or an undocumented difference from MongoDB. Fix the engine, or add the difference to `docs/mongodb-differences.md` and exclude that syntax in `generate-mongo-compatible.mjs`.
+## Comparing with MongoDB
+
+There are two ways to use MongoDB as a reference:
+
+1. **`compat` corpus, exact match.** `generate-mongo-compatible.mjs` only emits syntax where Mongory and MongoDB are meant to agree, so `compare.py` requires every engine, including `mongo`, to return the same result.
+2. **Other corpora, classified.** `cases` and `adv_cases` deliberately include documented differences. With `mongo` in `ENGINES`, `classify.py` checks each disagreement between the first Mongory engine and MongoDB against the rules of `docs/mongodb-differences.md`, using both the condition and the record (many differences only show up for some records, such as an array along the path). It prints how many disagreements each rule explains and lists the unexplained ones; any unexplained case makes `run.sh` exit 1.
+
+```bash
+CORPORA="cases adv_cases" ENGINES="go mongo" scripts/diff-fuzz/run.sh
+```
+
+```text
+out/adv_cases.ndjson: total=10000 same=7021 skipped=970 classified=2007 unexplained=0
+  mongodb-rejects: 1784
+  exists-needs-boolean: 162
+  range-on-non-orderable: 37
+  ...
+```
+
+`skipped` counts records MongoDB cannot store (a non-object root, or a document it rejects). A case counts as classified when at least one documented difference applies to it; the classifier does not prove that this difference is the cause, so review the per-rule counts when they change. The rules in `classify.py` mirror `docs/mongodb-differences.md`; update both together.
+
+A disagreement on the `compat` corpus, or an unexplained one from `classify.py`, is either a bug or an undocumented difference from MongoDB. Fix the engine, or add the difference to `docs/mongodb-differences.md` and exclude that syntax in `generate-mongo-compatible.mjs`.
 
 To rerun a single engine against an existing corpus, call its runner directly (`runners/go`, `runners/js.mjs`, `runners/py.py`, `runners/rb.rb`, `runners/mongo.js` inside a `mongo` container); each prints `id<TAB>T|F|E` per case.

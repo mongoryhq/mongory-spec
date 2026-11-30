@@ -84,13 +84,24 @@ status=0
 for corpus in $CORPORA; do
   generate "$corpus"
   args=()
+  rm -f "$OUT_DIR/$corpus.mongo.txt"
   for engine in $ENGINES; do
-    # MongoDB is only a reference for the compatible corpus; the other corpora
-    # intentionally include documented differences.
-    if [ "$engine" = mongo ] && [ "$corpus" != compat ]; then continue; fi
+    if [ "$engine" = mongo ] && [ "$corpus" != compat ]; then
+      # The other corpora intentionally include documented differences, so
+      # MongoDB is classified against docs/mongodb-differences.md instead.
+      run_engine mongo "$OUT_DIR/$corpus.ndjson" "$OUT_DIR/$corpus.mongo.txt"
+      continue
+    fi
     run_engine "$engine" "$OUT_DIR/$corpus.ndjson" "$OUT_DIR/$corpus.$engine.txt"
     args+=("$engine=$OUT_DIR/$corpus.$engine.txt")
   done
-  "$PYTHON" "$HERE/compare.py" "$OUT_DIR/$corpus.ndjson" "${args[@]}" || status=1
+  if [ "${#args[@]}" -gt 0 ]; then
+    "$PYTHON" "$HERE/compare.py" "$OUT_DIR/$corpus.ndjson" "${args[@]}" || status=1
+  fi
+  if [ -f "$OUT_DIR/$corpus.mongo.txt" ] && [ "$corpus" != compat ] && [ "${#args[@]}" -gt 0 ]; then
+    # Every MongoDB disagreement must map to a documented difference.
+    first="${args[0]#*=}"
+    "$PYTHON" "$HERE/classify.py" "$OUT_DIR/$corpus.ndjson" "$first" "$OUT_DIR/$corpus.mongo.txt" || status=1
+  fi
 done
 exit "$status"
