@@ -27,6 +27,7 @@ Since spec `0.5.0`, these follow MongoDB:
 | Numeric path segments only index arrays | `{ "a.0.b": null }` | `{ a: [{ b: 1 }] }` | no match | match (`0` is also read as a field name on each element) |
 | An out-of-bounds array index counts as missing, and missing equals `null` | `{ "tags.0": null }` | `{ tags: [] }` | match | no match (MongoDB treats it as missing for `$exists: false` but not as `null`) |
 | | `{ "tags.0": { $ne: null } }` | `{ tags: [] }` | no match | match |
+| `\.` in a key is a literal dot | `{ "a\\.b": 1 }` | `{ "a.b": 1 }` | match | no match (the backslash is part of the field name) |
 | Range operators only compare numbers, strings, and converted values such as dates | `{ a: { $gt: false } }` | `{ a: true }` | no match | match |
 | | `{ a: { $gte: null } }` | `{}` | no match | match |
 
@@ -50,7 +51,13 @@ These queries are errors in MongoDB, so they never change the result of a query 
 | `$size` with operators | `{ tags: { $size: { $gte: 1 } } }` | compares the array length |
 | `$every` | `{ tags: { $every: { $regex: "^go" } } }` | every element matches; `false` on `[]` |
 | `$present` | `{ name: { $present: true } }` | `false` for missing, `null`, `false`, `""`, `[]`, `{}` |
-| Escaped dots in keys | `{ "a\\.b": 1 }` | looks up the literal key `a.b` |
+| Operators at the top level | `{ $eq: 5 }`, `{ $in: [1, 2] }` | apply to the record itself |
+
+## Rejected by Mongory, accepted by MongoDB
+
+| Feature | Example | MongoDB result |
+|---|---|---|
+| `$exists` with a non-boolean value | `{ a: { $exists: 1 } }` | treats the value as truthy or falsy; Mongory requires `true` or `false` |
 
 ## Not supported
 
