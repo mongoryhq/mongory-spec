@@ -25,6 +25,8 @@ Since spec `0.5.0`, these follow MongoDB:
 | | `{ "a.b": { $exists: false } }` | `{ a: [{ b: 1 }, {}] }` | match | no match |
 | | `{ "a.b": { $ne: 5 } }` | `{ a: [1, 2] }` | no match | match |
 | Numeric path segments only index arrays | `{ "a.0.b": null }` | `{ a: [{ b: 1 }] }` | no match | match (`0` is also read as a field name on each element) |
+| An out-of-bounds array index counts as missing, and missing equals `null` | `{ "tags.0": null }` | `{ tags: [] }` | match | no match (MongoDB treats it as missing for `$exists: false` but not as `null`) |
+| | `{ "tags.0": { $ne: null } }` | `{ tags: [] }` | no match | match |
 | Range operators only compare numbers, strings, and converted values such as dates | `{ a: { $gt: false } }` | `{ a: true }` | no match | match |
 | | `{ a: { $gte: null } }` | `{}` | no match | match |
 
