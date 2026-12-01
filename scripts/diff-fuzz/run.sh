@@ -35,6 +35,7 @@ generate() {
 }
 
 mongo_started=""
+go_built=""
 cleanup() {
   if [ -n "$mongo_started" ]; then docker stop mongory-diff-fuzz >/dev/null 2>&1 || true; fi
 }
@@ -59,12 +60,13 @@ run_engine() {
     go)
       # Build a throwaway module that points at the local mongory-go checkout.
       local mod="$OUT_DIR/go-runner"
-      if [ ! -x "$mod/runner" ]; then
+      if [ -z "$go_built" ]; then
         mkdir -p "$mod"
         cp "$HERE/runners/go/main.go" "$mod/main.go"
         printf 'module mongorydifffuzz\n\ngo 1.22\n\nrequire github.com/mongoryhq/mongory-go v0.0.0\n\nreplace github.com/mongoryhq/mongory-go => %s\n' \
           "$WORKSPACE/mongory-go" >"$mod/go.mod"
         (cd "$mod" && go mod tidy >/dev/null && go build -o runner .)
+        go_built=1
       fi
       "$mod/runner" "$cases" >"$out"
       ;;
