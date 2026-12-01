@@ -21,11 +21,14 @@ Since spec `0.5.0`, these follow MongoDB:
 | Several comparisons on an array field must hold for one element | `{ scores: { $gt: 5, $lt: 8 } }` | `{ scores: [1, 10] }` | no match | match |
 | Object equality ignores key order | `{ address: { $eq: { city: "Taipei", zip: "100" } } }` | `{ address: { zip: "100", city: "Taipei" } }` | match | no match |
 | Negative indexes count from the end of an array | `{ "a.-1": 3 }` | `{ a: [1, 2, 3] }` | match | no match (`-1` is a field name) |
+| Empty `$elemMatch` matches scalar elements | `{ tags: { $elemMatch: {} } }` | `{ tags: [1, 2] }` | match | no match (MongoDB requires an object or array element) |
+| Dotted keys expand operator segments too | `{ "abilities.$size.$lte": 2 }` | `{ abilities: [1, 2] }` | match | no match (`$size` and `$lte` are read as field names) |
 | Other negations through an array apply per element | `{ "a.b": { $ne: 5 } }` | `{ a: [{ b: 5 }, {}] }` | match | no match |
 | | `{ "a.b": { $exists: false } }` | `{ a: [{ b: 1 }, {}] }` | match | no match |
 | | `{ "a.b": { $ne: 5 } }` | `{ a: [1, 2] }` | no match | match |
 | Numeric path segments only index arrays | `{ "a.0.b": null }` | `{ a: [{ b: 1 }] }` | no match | match (`0` is also read as a field name on each element) |
-| An out-of-bounds array index counts as missing, and missing equals `null` | `{ "tags.0": null }` | `{ tags: [] }` | match | no match (MongoDB treats it as missing for `$exists: false` but not as `null`) |
+| Out-of-bounds or non-object array indexing counts as missing, and missing equals `null` | `{ "a.0.b": null }` | `{ a: [1] }` | match | no match |
+| | `{ "tags.0": null }` | `{ tags: [] }` | match | no match (MongoDB treats it as missing for `$exists: false` but not as `null`) |
 | | `{ "tags.0": { $ne: null } }` | `{ tags: [] }` | no match | match |
 | `\.` in a key is a literal dot | `{ "a\\.b": 1 }` | `{ "a.b": 1 }` | match | no match (the backslash is part of the field name) |
 | Range operators only compare numbers, strings, and converted values such as dates | `{ a: { $gt: false } }` | `{ a: true }` | no match | match |
@@ -58,9 +61,10 @@ These queries are errors in MongoDB, so they never change the result of a query 
 | Feature | Example | MongoDB result |
 |---|---|---|
 | `$exists` with a non-boolean value | `{ a: { $exists: 1 } }` | treats the value as truthy or falsy; Mongory requires `true` or `false` |
+| Unknown `$` operator inside a dotted key | `{ "age.$foo": 1 }` | treats `"$foo"` as a regular field name; Mongory expands it to `{ age: { $foo: 1 } }` and fails compilation |
 
 ## Not supported
 
 - Operators outside the 18 built-ins (`$expr`, `$type`, `$mod`, `$text`, `$where`, geospatial, bitwise, array update operators) fail compilation, like any unknown `$` key.
 - `$regex` is limited to the cross-engine subset in [README §3.4](../README.md#34-official-cross-engine-regex-subset-regex), and `$options` accepts only `i`, `m`, `s`.
-- Records do not have to be documents. A non-object record (such as `null` or a number) never matches a field condition, while operator conditions such as `{ $eq: 5 }` apply to the record itself.
+- Records do not have to be documents. A non-object record (such as `null` or a number) never matches a field condition (including `$ne: null` and `$exists: false`), whereas operator conditions such as `{ $eq: 5 }` apply to the record itself and top-level `$not` / `$nor` negate their inner result as pure boolean logic.

@@ -325,7 +325,10 @@
     "description": "$ne null through an empty array matches",
     "condition": { "a.b": { "$ne": null } },
     "records": [
-      { "data": { "a": [] }, "expected": true }
+      { "data": { "a": [] }, "expected": true },
+      { "data": { "a": [{}] }, "expected": false },
+      { "data": { "a": [{ "b": 1 }] }, "expected": true },
+      { "data": {}, "expected": false }
     ]
   },
   {

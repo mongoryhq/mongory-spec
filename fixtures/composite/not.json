@@ -31,5 +31,18 @@
       { "data": {}, "expected": true },
       { "data": { "age": 25 }, "expected": false }
     ]
+  },
+  {
+    "description": "top-level $not on non-object root negates inner match",
+    "condition": {
+      "$not": { "a": null }
+    },
+    "records": [
+      { "data": null, "expected": true },
+      { "data": 5, "expected": true },
+      { "data": {}, "expected": false },
+      { "data": { "a": null }, "expected": false },
+      { "data": { "a": 1 }, "expected": true }
+    ]
   }
 ]

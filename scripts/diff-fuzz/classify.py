@@ -15,13 +15,17 @@ them in sync when that page changes. Tags and the rows they stand for:
   object-equality             Object equality ignores key order
   negative-index              Negative indexes count from the end of an array
   index-on-array-of-documents Numeric path segments only index arrays
-  out-of-bounds-index-null    An out-of-bounds index counts as missing, missing equals null
+  out-of-bounds-index-null    Out-of-bounds or non-object array indexing counts as missing, missing equals null
+  empty-elem-match            Empty $elemMatch matches scalar elements
+  dotted-operator             Dotted keys expand operator segments too
   negation-through-array      Other negations through an array apply per element
   range-on-non-orderable      Range operators only compare orderable values
   escaped-dot                 `\.` in a key is a literal dot
   mongodb-rejects             Accepted by Mongory, rejected by MongoDB
   operator-on-root            Operators at the top level apply to the record itself
   exists-needs-boolean        Rejected by Mongory, accepted by MongoDB: $exists needs a boolean
+  dotted-unknown-operator     Rejected by Mongory, accepted by MongoDB: unknown "$" inside dotted key
+  unsupported-regex-option    Rejected by Mongory, accepted by MongoDB: unsupported $options flag
 """
 import json
 import re
@@ -32,10 +36,13 @@ COMPARE = {"$gt", "$gte", "$lt", "$lte"}
 NEGATIONS = {"$ne", "$nin", "$not"}
 LOGICAL = {"$and", "$or", "$nor"}
 MONGORY_ONLY = {"$every", "$present"}
+KNOWN_DOLLAR_KEYS = COMPARE | NEGATIONS | LOGICAL | MONGORY_ONLY | {
+    "$eq", "$in", "$exists", "$elemMatch", "$size", "$regex", "$options"
+}
 INDEX = re.compile(r"^-?\d+$")
 # Tags that explain a compile error on one side only.
 MONGODB_ERROR_TAGS = {"mongodb-rejects", "operator-on-root"}
-MONGORY_ERROR_TAGS = {"exists-needs-boolean"}
+MONGORY_ERROR_TAGS = {"exists-needs-boolean", "dotted-unknown-operator", "unsupported-regex-option"}
 
 
 def split_path(key):
@@ -61,7 +68,10 @@ def resolve(record, segments):
                     if any(isinstance(e, dict) for e in v):
                         index_on_docs = True
                     if -len(v) <= idx < len(v):
-                        nxt.append(v[idx])
+                        elem = v[idx]
+                        nxt.append(elem)
+                        if i < len(segments) - 1 and not isinstance(elem, (dict, list)):
+                            oob = True
                     else:
                         oob = True
                 for e in v:
@@ -118,6 +128,8 @@ class Collector:
         if not isinstance(value, dict):
             if value is None and oob:
                 self.add("out-of-bounds-index-null")
+            if _has_object(value):
+                self.add("object-equality")
             return
         ops = [k for k in value if k.startswith("$")]
         subfields = [k for k in value if not k.startswith("$")]
@@ -160,10 +172,17 @@ class Collector:
                 self.add("out-of-bounds-index-null")
             if op in ("$ne", "$nin") and oob:
                 self.add("out-of-bounds-index-null")
-            if op == "$elemMatch" and isinstance(arg, dict) and _has_fields(arg):
-                for v in values:
-                    for e in v if isinstance(v, list) else []:
-                        self.document(arg, e, 1)
+            if op == "$elemMatch" and isinstance(arg, dict):
+                if not arg:
+                    if any(
+                        isinstance(v, list) and any(not isinstance(e, (dict, list)) for e in v)
+                        for v in values
+                    ):
+                        self.add("empty-elem-match")
+                elif _has_fields(arg):
+                    for v in values:
+                        for e in v if isinstance(v, list) else []:
+                            self.document(arg, e, 1)
             if op == "$not" and isinstance(arg, dict):
                 self.field(segs, arg, record)
 
@@ -198,12 +217,22 @@ def syntax_tags(cond, context="doc"):
         elif key == "$exists":
             if not isinstance(value, bool):
                 tags.add("exists-needs-boolean")
+        elif key == "$options":
+            if not isinstance(value, str) or any(ch not in "ims" for ch in value):
+                tags.add("unsupported-regex-option")
         elif key == "$elemMatch":
             tags |= syntax_tags(value, "elem")
         elif key.startswith("$"):
             if context == "doc":
                 tags.add("operator-on-root")
         else:
+            segs, _ = split_path(key)
+            for seg in segs[1:]:
+                if seg.startswith("$"):
+                    if seg not in KNOWN_DOLLAR_KEYS:
+                        tags.add("dotted-unknown-operator")
+                    else:
+                        tags.add("dotted-operator")
             if isinstance(value, dict):
                 tags |= syntax_tags(value, "field" if any(k.startswith("$") for k in value) else "doc")
     return tags

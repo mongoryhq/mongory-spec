@@ -98,6 +98,7 @@ Every `.json` file under `fixtures/` is a JSON array of test suites conforming t
 ### 3.1 Field Lookup & Key Resolution
 1. **Dot Notation**:
    - A field key containing unescaped `.` (e.g., `"a.b.c": 10`) traverses nested objects/arrays (`{ "a": { "b": { "c": 10 } } }`), and overlapping dotted prefixes deep-merge (`{ "a.b": 1, "a.c": 2 }` → `{ "a": { "b": 1, "c": 2 } }`).
+   - Dot expansion runs before operator parsing, so `$` operator segments inside dotted keys expand too (`"abilities.$size.$lte": 2` → `{ "abilities": { "$size": { "$lte": 2 } } }`, while unknown `$` segments such as `"age.$foo": 1` fail compilation per 3.6).
    - Leaf collisions (e.g., `{ "a": 1, "a.b": 2 }`) preserve both clauses via `$and`.
 2. **Escaped Dots**:
    - `\.` in a field key is unescaped to a literal `.` without splitting (e.g., `"a\\.b.c"` expands to `{ "a.b": { "c": ... } }` and looks up literal key `"a.b"`).
@@ -110,7 +111,7 @@ Every `.json` file under `fixtures/` is a JSON array of test suites conforming t
    - A `null` condition means "explicit `null` or `MISSING`": literal `{ "a": null }`, `{ "a": { "$eq": null } }`, and a `null` item in `$in` all match both `{ "a": null }` and `{}`, and an array containing `null`.
 5. **Null Negations on Field Paths**:
    - `$ne: null` and a `$nin` list containing `null` are evaluated as the negation of `$eq: null` / `$in` over the **whole** path, including any arrays along it. `{ "a.b": { "$ne": null } }` is `NOT { "a.b": null }`: it fails on `{}`, `{ "a": 1 }`, and `{ "a": [{ "b": 1 }, {}] }` (one element lacks `b`), and matches `{ "a": { "b": 2 } }`.
-   - The negation never matches a record that cannot hold fields (a non-object root, or a scalar element inside `$elemMatch`).
+   - The negation never matches a record that cannot hold fields (a non-object root, or a scalar element inside `$elemMatch`). By contrast, top-level logical negations (`$not`, `$nor`) negate the result of their inner condition as pure boolean logic and do not pre-filter non-object roots (`{ "$nor": [{ "a": null }] }` and `{ "$not": { "a": null } }` both match `null` because `{ "a": null }` does not match `null`).
    - Other negative operators (`$ne` / `$nin` without `null`, `$not`, `$exists: false`) are evaluated where they are written; on a path through an array they apply per element (see [`docs/mongodb-differences.md`](./docs/mongodb-differences.md)).
 
 ### 3.2 Value Comparison (`$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`)
@@ -160,7 +161,7 @@ On an array field, `$options` travels with `$regex` into the implicit `$elemMatc
 Anchor behavior on strings containing newlines **without** `m` is engine-dependent (Ruby's `^`/`$` always match at line boundaries) and is not covered by the spec.
 
 ### 3.6 Operator Validation
-A condition key that starts with `$` and is not a supported operator MUST fail compilation, as MongoDB rejects unknown operators. This applies at any depth, including keys produced by dot-notation expansion (`"age.$foo"` expands to `{ "age": { "$foo": ... } }`). A key with `$` anywhere else (`"price$"`) is a regular field name.
+A condition key that starts with `$` and is not a supported operator MUST fail compilation. This applies at any depth, including keys produced by dot-notation expansion (`"age.$foo"` expands to `{ "age": { "$foo": ... } }`, which fails compilation in Mongory even though MongoDB treats `"age.$foo"` as a regular dotted field path). A key with `$` anywhere else (`"price$"`) is a regular field name.
 
 ### 3.7 Differences from MongoDB Query Syntax
 Mongory is **MongoDB-style, not MongoDB-compatible**. Several behaviors differ on purpose because they are more convenient for in-memory rules. The full list, with examples verified against MongoDB 7.0 and 8.0, is in [`docs/mongodb-differences.md`](./docs/mongodb-differences.md).
