@@ -16,6 +16,8 @@ mongory-spec/
 ├── README.md                        # Specification & integration guide
 ├── VERSION                          # Semantic version of the specification
 ├── schema.json                      # JSON Schema (Draft 2020-12) for fixture files
+├── docs/
+│   └── mongodb-differences.md       # Differences between Mongory and MongoDB 7.0/8.0
 ├── scripts/
 │   ├── validate.py                  # Validate fixtures against schema.json
 │   └── diff-fuzz/                   # Differential fuzz: one random corpus, every engine, compare results
@@ -104,7 +106,7 @@ Every `.json` file under `fixtures/` is a JSON array of test suites conforming t
    - Leading-zero keys (`"01"`), negative zero (`"-0"`), or non-integer strings are **never** treated as array indices; on an array, they are treated as element sub-field lookups.
 4. **Missing Key vs `null`**:
    - Accessing a missing key yields a distinct `MISSING` (`NOTHING`) sentinel for `$exists`, whereas an explicit `null` value has `$exists: true`.
-   - When an intermediate parent of a nested field is missing or not an object (`{}`, `{ "a": null }`, `{ "a": 123 }` for `"a.b.c"`), the leaf evaluates as `MISSING` for every operator. Non-object root records (e.g., `null`) never match a field condition.
+   - When an intermediate parent of a nested field is missing or not an object or array (`{}`, `{ "a": null }`, `{ "a": 123 }` for `"a.b.c"`), the leaf evaluates as `MISSING` for every operator. When the parent is an array, field lookup delegates element-wise via implicit `$elemMatch`, so `{ "a.b": null }` on `{ "a": [1, 2] }` or `{ "a": [] }` is `false` and `{ "a.b": { "$ne": null } }` is `true`. Non-object root records (e.g., `null`) never match a field condition.
    - A `null` condition means "explicit `null` or `MISSING`": literal `{ "a": null }`, `{ "a": { "$eq": null } }`, and a `null` item in `$in` all match both `{ "a": null }` and `{}`, and an array containing `null`.
 5. **Null Negations on Field Paths**:
    - `$ne: null` and a `$nin` list containing `null` are evaluated as the negation of `$eq: null` / `$in` over the **whole** path, including any arrays along it. `{ "a.b": { "$ne": null } }` is `NOT { "a.b": null }`: it fails on `{}`, `{ "a": 1 }`, and `{ "a": [{ "b": 1 }, {}] }` (one element lacks `b`), and matches `{ "a": { "b": 2 } }`.

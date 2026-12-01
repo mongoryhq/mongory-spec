@@ -10,7 +10,7 @@ Since spec `0.5.0`, these follow MongoDB:
 
 - `null` means "explicit `null` or missing". `{ a: null }`, `{ a: { $eq: null } }`, and `{ a: { $in: [null] } }` all match `{}` and `{ a: null }`.
 - `$ne: null` and `$nin` with `null` negate the whole field path. `{ "a.b": { $ne: null } }` does not match `{}`, `{ a: 1 }`, or `{ a: [{ b: 1 }, {}] }`.
-- When a parent along a path is missing or not an object, the field counts as missing for every operator. `{ "a.b": { $ne: 5 } }` matches `{}` and `{ a: 1 }`.
+- When a parent along a path is missing or not an object or array, the field counts as missing for every operator. `{ "a.b": { $ne: 5 } }` matches `{}` and `{ a: 1 }`.
 
 ## Query results that differ
 
@@ -24,6 +24,8 @@ Since spec `0.5.0`, these follow MongoDB:
 | Other negations through an array apply per element | `{ "a.b": { $ne: 5 } }` | `{ a: [{ b: 5 }, {}] }` | match | no match |
 | | `{ "a.b": { $exists: false } }` | `{ a: [{ b: 1 }, {}] }` | match | no match |
 | | `{ "a.b": { $ne: 5 } }` | `{ a: [1, 2] }` | no match | match |
+| Null and null negations through a scalar or empty array apply element-wise | `{ "a.b": null }` | `{ a: [1, 2] }`, `{ a: [] }` | no match | match |
+| | `{ "a.b": { $ne: null } }`, `{ "a.b": { $nin: [null] } }` | `{ a: [1, 2] }`, `{ a: [] }` | match | no match |
 | Numeric path segments only index arrays | `{ "a.0.b": null }` | `{ a: [{ b: 1 }] }` | no match | match (`0` is also read as a field name on each element) |
 | An out-of-bounds array index counts as missing, and missing equals `null` | `{ "tags.0": null }` | `{ tags: [] }` | match | no match (MongoDB treats it as missing for `$exists: false` but not as `null`) |
 | | `{ "tags.0": { $ne: null } }` | `{ tags: [] }` | no match | match |

@@ -272,5 +272,70 @@
       { "data": { "a": [1, 2] }, "expected": true },
       { "data": { "a": [{ "b": 2 }] }, "expected": true }
     ]
+  },
+  {
+    "description": "sibling literal null alongside lifted $ne null is preserved",
+    "condition": { "a.b": { "$ne": null }, "a.c": null },
+    "records": [
+      { "data": { "a": { "b": 1, "c": null } }, "expected": true },
+      { "data": { "a": { "b": 1 } }, "expected": true },
+      { "data": { "a": { "b": 1, "c": 999 } }, "expected": false },
+      { "data": { "a": { "b": null, "c": null } }, "expected": false }
+    ]
+  },
+  {
+    "description": "field-level $or with $eq null scans array elements and missing keys",
+    "condition": { "a": { "$or": [{ "$eq": null }, { "$eq": 99 }] } },
+    "records": [
+      { "data": { "a": [1, null] }, "expected": true },
+      { "data": { "a": [1, 2] }, "expected": false },
+      { "data": {}, "expected": true }
+    ]
+  },
+  {
+    "description": "field-level $and with unlifted $ne null scans array elements",
+    "condition": { "a": { "$and": [{ "$ne": null }] } },
+    "records": [
+      { "data": { "a": [1, null] }, "expected": false },
+      { "data": { "a": [1, 2] }, "expected": true },
+      { "data": {}, "expected": false }
+    ]
+  },
+  {
+    "description": "field-level $not around unlifted $ne null scans array elements",
+    "condition": { "a": { "$not": { "$ne": null } } },
+    "records": [
+      { "data": { "a": [1, null] }, "expected": true },
+      { "data": { "a": [1, 2] }, "expected": false },
+      { "data": {}, "expected": true }
+    ]
+  },
+  {
+    "description": "$ne null inside $elemMatch rejects scalar and empty-object elements",
+    "condition": { "arr": { "$elemMatch": { "b": { "$ne": null } } } },
+    "records": [
+      { "data": { "arr": [1] }, "expected": false },
+      { "data": { "arr": [{}] }, "expected": false },
+      { "data": { "arr": [{ "b": null }] }, "expected": false },
+      { "data": { "arr": [{ "b": 1 }] }, "expected": true },
+      { "data": { "arr": [1, { "b": 1 }] }, "expected": true }
+    ]
+  },
+  {
+    "description": "$ne null through an empty array matches",
+    "condition": { "a.b": { "$ne": null } },
+    "records": [
+      { "data": { "a": [] }, "expected": true }
+    ]
+  },
+  {
+    "description": "nested object form with $ne null fails on missing parents and non-object roots",
+    "condition": { "a": { "b": { "$ne": null } } },
+    "records": [
+      { "data": { "a": { "b": 1 } }, "expected": true },
+      { "data": { "a": {} }, "expected": false },
+      { "data": {}, "expected": false },
+      { "data": null, "expected": false }
+    ]
   }
 ]
