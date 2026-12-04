@@ -5,7 +5,7 @@
 
 Cross-language conformance test specifications for **Mongory** implementations (`mongory-rb`, `mongory-core`, `mongory-go`, `mongory-js`, `mongory-py`).
 
-Current Spec Version: **`0.5.0`** (see [`VERSION`](./VERSION))
+Current Spec Version: **`0.5.1`** (see [`VERSION`](./VERSION))
 
 ---
 
