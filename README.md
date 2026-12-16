@@ -17,6 +17,7 @@ mongory-spec/
 ├── VERSION                          # Semantic version of the specification
 ├── schema.json                      # JSON Schema (Draft 2020-12) for fixture files
 ├── docs/
+│   ├── explain-trace-schema.md      # Unified ExplainNode / TraceNode structured debugging schema
 │   └── mongodb-differences.md       # Differences between Mongory and MongoDB 7.0/8.0
 ├── scripts/
 │   ├── validate.py                  # Validate fixtures against schema.json
